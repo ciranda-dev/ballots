@@ -98,7 +98,8 @@ function counted(ballot, votes, close = null) {
   return newest(
     valid.filter((vote) => {
       const entry = at.get(vote.voter)
-      return entry !== undefined && entry.n === vote.n && entry.tie === vote.tie
+      if (entry === undefined || entry.n !== vote.n) return false
+      return entry.tie === undefined || entry.tie === vote.tie
     })
   )
 }
@@ -144,13 +145,18 @@ function missing(eligible, cast) {
 // The exact text a voter signs, so every peer checks the same bytes. `scope` binds the vote to its
 // place (a room, a group) so it can't be replayed elsewhere; `extra` holds the app's own fields.
 // It runs when a vote is signed or checked, and throws on anything that isn't one.
-function signable(vote, { domain = 'ballots/vote', scope = '', extra = [] } = {}) {
+// voter: false leaves the voter out, as the first version did, for an app whose voter is its
+// signing key in one spelling only.
+function signable(
+  vote,
+  { domain = 'ballots/vote', scope = '', extra = [], voter: named = true } = {}
+) {
   if (vote === null || typeof vote !== 'object') throw new Error('not a vote')
   const { ballot, voter, n, choices } = vote
   const list = arrayOf(choices, RANGES.maxOptions[1])
   if (!isUint(n) || n < 1 || list === null || !list.every(isUint)) throw new Error('not a vote')
   return [
-    ...[domain, scope, ballot, voter].map(line),
+    ...(named ? [domain, scope, ballot, voter] : [domain, scope, ballot]).map(line),
     String(n),
     ...fields(extra),
     list.join(',')
@@ -163,7 +169,7 @@ function signableClose(close, { domain = 'ballots/close', scope = '', extra = []
   const { ballot, counted } = close
   const cut = arrayOf(counted, RANGES.maxVoters[1])
   const entries = cut && cut.map((entry) => arrayOf(entry, 3))
-  const valid = (e) => e && e.length === 3 && typeof e[0] === 'string' && isN(e[1]) && isTie(e[2])
+  const valid = (e) => e && typeof e[0] === 'string' && isN(e[1]) && isTieOf(e)
   if (!entries || !entries.every(valid)) throw new Error('not a close')
   return [...[domain, scope, ballot].map(line), ...fields(extra), JSON.stringify(entries)].join(
     '\n'
@@ -226,9 +232,9 @@ function readCut(b, value) {
   const entries = []
   for (const item of cut) {
     const entry = arrayOf(item, 3)
-    if (entry === null || entry.length !== 3) return null
-    const [voter, n, tie] = entry
-    if (typeof voter !== 'string' || !isN(n, b) || !isTie(tie, b)) return null
+    if (entry === null) return null
+    const [voter, n] = entry
+    if (typeof voter !== 'string' || !isN(n, b) || !isTieOf(entry, b)) return null
     if (entries.length > 0 && !(voter > entries[entries.length - 1][0])) return null
     entries.push(entry)
   }
@@ -316,6 +322,11 @@ function isN(n, b = null) {
 
 function isTie(tie, b = null) {
   return typeof tie === 'string' && tie.length >= 1 && (b === null || tie.length <= b.maxTie)
+}
+
+// A cut entry is [voter, n, tie], or [voter, n] as the first version wrote it
+function isTieOf(entry, b = null) {
+  return entry.length === 2 || (entry.length === 3 && isTie(entry[2], b))
 }
 
 function within(n, min, max) {
