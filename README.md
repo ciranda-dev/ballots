@@ -127,6 +127,10 @@ A voter who reaches `maxVersions` can't change their vote again, and a ballot wi
 A vote is `{ voter, n, choices, tie }`. A close is `{ counted }`, where `counted` is
 `[[voter, n, tie], ...]` sorted by voter.
 
+An entry may leave the tie out, `[voter, n]`, as closes from this package's first version did. It
+then counts that voter's version at `n` that `prefer()` keeps, so a log that holds such closes
+must store no second version at a listed `n` once the close is in.
+
 Apart from `signable()` and `signableClose()`, none of these throws, whatever it is given. Each
 reads a record's fields once, so what it checked is what it counts. The votes they return are
 copies, `{ voter, n, choices, tie }`.
@@ -161,9 +165,14 @@ signature can't be moved to another spelling of their key.
 | `domain` | `'ballots/vote'` or `'ballots/close'` | A label for your app and record kind, so a signature for one can't pass as another. |
 | `scope`  | `''`                                  | Where the ballot lives (a room, a group), so a vote can't be replayed elsewhere.    |
 | `extra`  | `[]`                                  | Your app's own fields, signed in order.                                             |
+| `voter`  | `true`                                | `false` leaves the voter out, as the first version did (votes only).                |
 
 Each field is a one-line string with no lone surrogate, so one field can never be read as two and
-two strings never encode to the same bytes. `extra` is an array of such strings or safe integers,
+two strings never encode to the same bytes.
+
+Leave the voter out only to check votes signed that way, and only when the voter is your app's
+own spelling of the signing key, such as its lowercase hex: the text no longer stops a signature
+from being moved to another spelling of that key. `extra` is an array of such strings or safe integers,
 written in decimal: `5` and `'5'` sign alike, so check the type of each field yourself.
 
 `signable()` and `signableClose()` throw on anything else. They run when a vote is signed or

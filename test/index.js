@@ -133,7 +133,9 @@ test('isVote and isCut', (t) => {
     'one entry per voter'
   )
   t.absent(ballots.isCut(single, ['a']))
-  t.absent(ballots.isCut(single, [['a', 1]]), 'an entry names the version')
+  t.ok(ballots.isCut(single, [['a', 1]]), 'an entry as the first version wrote it')
+  t.absent(ballots.isCut(single, [['a']]))
+  t.absent(ballots.isCut(single, [['a', 1, undefined]]))
   t.absent(ballots.isCut(single, [['a', 1, 't', 2]]))
   t.absent(ballots.isCut(single, [[1, 1, 't']]))
   t.absent(ballots.isCut(single, [['a', 0, 't']]))
@@ -226,7 +228,7 @@ test('counted, cutOf and tally: the newest open, exactly the cut once closed', (
 
 test('a close that is not a cut counts nothing', (t) => {
   const votes = [vote('a', 1, [0])]
-  for (const close of [{}, { counted: 'x' }, { counted: [null] }, { counted: [['a', 1]] }, 7]) {
+  for (const close of [{}, { counted: 'x' }, { counted: [null] }, { counted: [['a']] }, 7]) {
     t.alike(ballots.counted(single, votes, close), [])
     t.is(ballots.tally(single, votes, close).voted, 0)
   }
@@ -242,6 +244,20 @@ test('a version signed after the close never counts', (t) => {
     t.alike(ballots.tally(single, [...before, late], close), fixed)
     t.alike(ballots.tally(single, [late, ...before], close), fixed)
   }
+})
+
+test('a close as the first version wrote it: [voter, n] counts the version prefer keeps', (t) => {
+  const votes = [vote('ana', 1, [2]), vote('ana', 2, [0], 'z'), vote('bruno', 1, [1])]
+  const close = { counted: [['ana', 2], ['bruno', 1, 'bruno1']] } // prettier-ignore
+  t.alike(ballots.tally(single, votes, close).counts, [1, 1, 0])
+  const other = vote('ana', 2, [1], 'y')
+  for (const order of [
+    [...votes, other],
+    [other, ...votes]
+  ]) {
+    t.alike(ballots.tally(single, order, close).counts, [0, 2, 0], 'the smaller tie at that n')
+  }
+  t.alike(ballots.tally(single, [...votes, vote('ana', 3, [1])], close).counts, [1, 1, 0])
 })
 
 test('missing', (t) => {
@@ -297,6 +313,18 @@ test('signable: the exact lines a voter signs', (t) => {
   t.ok(ballots.signable({ ...vote, ballot: 'poll 😀' }), 'a well-formed pair is fine')
 })
 
+test('signable with voter: false: the lines the first version signed', (t) => {
+  const vote = { ballot: 'poll/1', n: 2, choices: [0, 3] }
+  t.is(ballots.signable(vote, { voter: false }), 'ballots/vote\n\npoll/1\n2\n0,3')
+  t.is(
+    ballots.signable({ ...vote, voter: 'ana' }, { domain: 'app/vote', extra: [5], voter: false }),
+    'app/vote\n\npoll/1\n2\n5\n0,3',
+    'a voter given is not read'
+  )
+  t.exception(() => ballots.signable(vote), 'named by default')
+  t.exception(() => ballots.signable({ ...vote, n: 0 }, { voter: false }))
+})
+
 test('signableClose: the counted list, last', (t) => {
   const close = {
     ballot: 'poll/1',
@@ -313,7 +341,8 @@ test('signableClose: the counted list, last', (t) => {
   const bad = [
     { ballot: 'b' },
     { ballot: 1, counted: [] },
-    { ballot: 'b', counted: [['a', 1]] },
+    { ballot: 'b', counted: [['a']] },
+    { ballot: 'b', counted: [['a', 1, 't', 2]] },
     { ballot: 'b', counted: [['a', 0, 't']] },
     { ballot: 'b', counted: [['a', 1, '']] },
     { ballot: 'b', counted: [[1, 1, 't']] },
@@ -321,4 +350,9 @@ test('signableClose: the counted list, last', (t) => {
     null
   ]
   for (const record of bad) t.exception(() => ballots.signableClose(record))
+  t.is(
+    ballots.signableClose({ ballot: 'poll/1', counted: [['ana', 1], ['bruno', 2, 'b2']] }), // prettier-ignore
+    'ballots/close\n\npoll/1\n[["ana",1],["bruno",2,"b2"]]',
+    'entries as the first version wrote them'
+  )
 })
