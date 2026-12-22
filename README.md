@@ -127,7 +127,7 @@ A voter who reaches `maxVersions` can't change their vote again, and a ballot wi
 A vote is `{ voter, n, choices, tie }`. A close is `{ counted }`, where `counted` is
 `[[voter, n, tie], ...]` sorted by voter.
 
-An entry may leave the tie out, `[voter, n]`, as closes from this package's first version did. It
+An entry may leave the tie out, `[voter, n]`, as closes written before the package's first npm release did. It
 then counts that voter's version at `n` that `prefer()` keeps, so a log that holds such closes
 must store no second version at a listed `n` once the close is in.
 
@@ -165,7 +165,7 @@ signature can't be moved to another spelling of their key.
 | `domain` | `'ballots/vote'` or `'ballots/close'` | A label for your app and record kind, so a signature for one can't pass as another. |
 | `scope`  | `''`                                  | Where the ballot lives (a room, a group), so a vote can't be replayed elsewhere.    |
 | `extra`  | `[]`                                  | Your app's own fields, signed in order.                                             |
-| `voter`  | `true`                                | `false` leaves the voter out, as the first version did (votes only).                |
+| `voter`  | `true`                                | `false` leaves the voter out, as votes written before the first npm release did.    |
 
 Each field is a one-line string with no lone surrogate, so one field can never be read as two and
 two strings never encode to the same bytes.
