@@ -145,8 +145,8 @@ function missing(eligible, cast) {
 // The exact text a voter signs, so every peer checks the same bytes. `scope` binds the vote to its
 // place (a room, a group) so it can't be replayed elsewhere; `extra` holds the app's own fields.
 // It runs when a vote is signed or checked, and throws on anything that isn't one.
-// voter: false leaves the voter out, as the first version did, for an app whose voter is its
-// signing key in one spelling only.
+// voter: false leaves the voter out, as votes before the first npm release did, for an app whose
+// voter is its signing key in one spelling only.
 function signable(
   vote,
   { domain = 'ballots/vote', scope = '', extra = [], voter: named = true } = {}
@@ -324,7 +324,7 @@ function isTie(tie, b = null) {
   return typeof tie === 'string' && tie.length >= 1 && (b === null || tie.length <= b.maxTie)
 }
 
-// A cut entry is [voter, n, tie], or [voter, n] as the first version wrote it
+// A cut entry is [voter, n, tie], or [voter, n] as closes before the first npm release had it
 function isTieOf(entry, b = null) {
   return entry.length === 2 || (entry.length === 3 && isTie(entry[2], b))
 }

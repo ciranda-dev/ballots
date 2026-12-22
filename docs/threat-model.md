@@ -29,7 +29,7 @@ falls under.
   close the ballot.
 - A close is stored only if every version it lists, `[voter, n, tie]`, is one your app holds.
   Otherwise a close could list a version nobody has signed yet, and count it once someone does.
-  An entry without its tie, `[voter, n]` (the first version's closes), names no single version:
+  An entry without its tie, `[voter, n]` (closes written before the first npm release), names no single version:
   once such a close is in, store no second version at that `n`.
 - A version a stored close lists is never removed or replaced. If it were, that voter would drop
   out of the closed result. Keeping every version, as the example does, is the simplest way.
